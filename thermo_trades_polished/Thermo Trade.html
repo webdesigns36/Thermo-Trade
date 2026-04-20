@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Thermo Trade — HVAC Trade Supply, Melbourne</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=light2">
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+<script type="text/babel" src="components/icons.jsx"></script>
+<script type="text/babel" src="components/data.jsx"></script>
+<script type="text/babel" src="components/shared.jsx"></script>
+<script type="text/babel" src="components/home.jsx"></script>
+<script type="text/babel" src="components/browse.jsx"></script>
+<script type="text/babel" src="components/pdp.jsx"></script>
+<script type="text/babel" src="components/hitachi.jsx"></script>
+<script type="text/babel" src="components/cart.jsx"></script>
+<script type="text/babel" src="components/trade.jsx"></script>
+<script type="text/babel" src="components/contact_about.jsx"></script>
+
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+const KEY_PAGE = "tt_page";
+const KEY_CART = "tt_cart";
+const KEY_PDP  = "tt_pdp";
+
+function App() {
+  const [page, setPage] = useState(() => localStorage.getItem(KEY_PAGE) || "home");
+  const [pdpId, setPdpId] = useState(() => localStorage.getItem(KEY_PDP) || (window.PRODUCTS && window.PRODUCTS[0]?.id));
+  const [cart, setCart] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(KEY_CART) || "null") || defaultCart(); }
+    catch { return defaultCart(); }
+  });
+  const [toast, setToast] = useState({ show: false, msg: "" });
+
+  useEffect(() => { localStorage.setItem(KEY_PAGE, page); window.scrollTo(0, 0); }, [page]);
+  useEffect(() => { localStorage.setItem(KEY_CART, JSON.stringify(cart)); }, [cart]);
+  useEffect(() => { if (pdpId) localStorage.setItem(KEY_PDP, pdpId); }, [pdpId]);
+
+  const nav = (p, id) => { setPage(p); if (id) setPdpId(id); };
+
+  const showToast = (msg) => {
+    setToast({ show: true, msg });
+    setTimeout(() => setToast(t => ({ ...t, show: false })), 2200);
+  };
+
+  const addToCart = (id, qty = 1) => {
+    setCart(c => {
+      const ex = c.find(r => r.id === id);
+      if (ex) return c.map(r => r.id === id ? { ...r, qty: r.qty + qty } : r);
+      return [...c, { id, qty }];
+    });
+    const p = window.PRODUCTS.find(x => x.id === id);
+    showToast(`Added ${p?.name || "item"} to cart`);
+  };
+
+  const updateQty = (id, qty) =>
+    setCart(c => qty <= 0 ? c.filter(r => r.id !== id) : c.map(r => r.id === id ? { ...r, qty } : r));
+
+  const removeFromCart = (id) => setCart(c => c.filter(r => r.id !== id));
+
+  const openPDP = (id) => { setPdpId(id); setPage("pdp"); };
+
+  const cartCount = cart.reduce((s, r) => s + r.qty, 0);
+
+  const openSearch = () => setPage("browse");
+
+  return (
+    <>
+      <window.UtilBar nav={nav}/>
+      <window.TopNav page={page} nav={nav} cartCount={cartCount} openSearch={openSearch}/>
+      <main>
+        {page === "home"    && <window.Home nav={nav} onAdd={addToCart} onOpen={openPDP}/>}
+        {page === "browse"  && <window.Browse nav={nav} onAdd={addToCart} onOpen={openPDP}/>}
+        {page === "pdp"     && <window.PDP nav={nav} onAdd={addToCart} onOpen={openPDP} productId={pdpId}/>}
+        {page === "hitachi" && <window.HitachiPage nav={nav} onAdd={addToCart} onOpen={openPDP}/>}
+        {page === "cart"    && <window.Cart nav={nav} cart={cart} updateQty={updateQty} removeFromCart={removeFromCart}/>}
+        {page === "trade"   && <window.TradeSignup nav={nav}/>}
+        {page === "contact" && <window.Contact nav={nav}/>}
+        {page === "about"   && <window.About nav={nav}/>}
+      </main>
+      <window.Toast msg={toast.msg} show={toast.show}/>
+    </>
+  );
+}
+
+function defaultCart() {
+  return [
+    { id: "p01", qty: 2 },
+    { id: "p05", qty: 20 },
+    { id: "p10", qty: 5 },
+    { id: "p15", qty: 100 },
+  ];
+}
+
+// wait for all scripts to load, then render
+const tryMount = () => {
+  if (!window.Home || !window.Browse || !window.PDP || !window.HitachiPage
+      || !window.Cart || !window.TradeSignup || !window.Contact || !window.About
+      || !window.PRODUCTS) {
+    return setTimeout(tryMount, 40);
+  }
+  ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+};
+tryMount();
+</script>
+</body>
+</html>
